@@ -1,4 +1,4 @@
-# Herbie the Holler Bot — Hillbilly Haven
+# Herbie the Holler Bot — Hillbilly Haven 
 # Uses Google Gemini for both chat and audio analysis
 
 import subprocess
