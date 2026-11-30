@@ -1,5 +1,13 @@
 # Herbie the Holler Bot — Changelog
 
+## v1.1 — Cleanup (2026-11-30)
+- Character JSON now loads from next to `app.py` (absolute path), not the host's working dir
+- Loud `[CHARACTER]` console line on startup: shows what loaded, or why it failed
+- A bad JSON load no longer skips MySQL init and slash command sync
+- `important_rules` from the JSON now actually reach Herbie (ooc:, ignore rude users, etc.)
+- Stickers: JSON is the single source. Removed the hardcoded duplicate list, so stickers are no longer sent twice per message
+- Added `.gitignore` (.env, logs, zips, pycache)
+
 ## v1.0 — Initial Release (2026-03-26)
 
 ### Core Bot
@@ -11,7 +19,7 @@
 - Rate limiting to prevent spam
 
 ### AI & Models
-- **Chat:** ElectronHub API with `gemini-2.5-flash` (primary) and `llama-4-maverick-17b-128e-instruct` (fallback)
+- **Chat:** ElectronHub API with `gpt-oss-20b` (primary) and `deepseek-v4-flash` (fallback)
 - **Audio:** Google Gemini `gemini-3-flash-preview` for audio analysis
 - Character actor system prompt with anti-repetition mandate
 - Creative swearing and adult-server tone baked into personality
@@ -27,7 +35,7 @@
 - Per-user per-channel conversation history
 - Survives bot restarts
 - `/start` clears local session only — MySQL history preserved
-- 20-message context window sent to AI
+- 30-message memory window
 
 ### Reliability
 - Per-user async locks to prevent message crossing on fast messages
@@ -38,4 +46,4 @@
 ### Infrastructure
 - Hosted on fps.ms
 - MySQL database on db0.fps.ms
-- GitHub repo: https://github.com/at-the-studio/herbie
+- GitHub repo: https://github.com/merciless-artist/herbie-the-holler-bot
