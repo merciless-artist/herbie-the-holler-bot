@@ -64,7 +64,8 @@ ELECTRONHUB_API_KEY = os.getenv('ELECTRONHUB_API_KEY')  # For chat
 ELECTRONHUB_ENDPOINT = os.getenv('ELECTRONHUB_ENDPOINT', 'https://api.electronhub.ai/v1/chat/completions')
 CHAT_MODEL = os.getenv('CHAT_MODEL', 'gpt-oss-20b')
 FALLBACK_MODEL = os.getenv('FALLBACK_MODEL', 'deepseek-v4-flash')
-CHARACTER_FILE = 'herbie_character.json'
+# Absolute path next to app.py, so it loads no matter what folder the host launches from
+CHARACTER_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'herbie_character.json')
 CREATOR_ID = 966507927756234823  # myra_cat / mj — dev
 ERROR_CHANNEL_ID = 1554197060784226396  # mj's personal server tickets channel
 
@@ -163,6 +164,25 @@ message_queue = defaultdict(list)
 processing_queue = set()
 user_locks = defaultdict(asyncio.Lock)  # Per-user lock to prevent message crossing
 max_memory_length = 30
+
+def load_character():
+    """Load the character JSON. Loud on failure so it shows in the host console."""
+    global character_data
+    try:
+        with open(CHARACTER_FILE, 'r', encoding='utf-8') as f:
+            character_data = json.load(f).get('data', {})
+        print(f"[CHARACTER] Loaded '{character_data.get('name', 'Unknown')}' from {CHARACTER_FILE}")
+        print(f"[CHARACTER] system_prompt: {len(character_data.get('system_prompt', ''))} chars, "
+              f"{len(character_data.get('example_dialogue', []))} examples, "
+              f"{len(character_data.get('stickers', {}).get('list', {}))} stickers, "
+              f"{len(character_data.get('important_rules', []))} rules")
+        return True
+    except Exception as e:
+        print(f"[CHARACTER] !!! FAILED to load {CHARACTER_FILE}: {e}")
+        print(f"[CHARACTER] !!! Working dir is {os.getcwd()} — Herbie is running WITHOUT his personality")
+        return False
+
+load_character()
 
 # --- HELPER FUNCTIONS ---
 def get_channel_settings(channel_id):
@@ -536,18 +556,22 @@ def build_system_prompt(**kwargs):
     if rels.get('users'):
         rel_str += f"- Users: {rels['users']}\n"
 
-    # Build sticker reference
-    stickers = character_data.get('stickers', {})
-    sticker_str = ""
-    if stickers and stickers.get('list'):
-        sticker_str = "\n\nSTICKERS (use these image URLs as expressive reactions — send the URL on its own line so Discord embeds it as a big image. Use sparingly and naturally, not every message):\n"
-        for name, info in stickers['list'].items():
-            sticker_str += f"- {name}: {info['url']} — {info['use_when']}\n"
+    # Sticker list comes from the JSON only. To add/change a sticker, edit herbie_character.json.
+    sticker_list = ""
+    for name, info in character_data.get('stickers', {}).get('list', {}).items():
+        sticker_list += f"* {name}\n    * URL: {info['url']}\n    * Use when: {info['use_when']}\n"
+    if not sticker_list:
+        sticker_list = "(no stickers loaded)\n"
+
+    rules = character_data.get('important_rules', [])
+    rules_str = ""
+    if rules:
+        rules_str = "\n\nCHARACTER RULES:\n" + "".join(f"- {r}\n" for r in rules)
 
     return f"""{base_prompt}
 {example_str}
 {rel_str}
-{sticker_str}
+{rules_str}
 {"Note: This person is your creator/dev. Work with them on debugging if they ask, break the fourth wall if needed." if is_creator else ""}
 IMPORTANT RULES:
 TONE & LANGUAGE:
@@ -583,48 +607,10 @@ Character Authenticity (High Importance)
 ## STICKERS FOR SELF EXPRESSION
 This is my favorite part of interacting with my friends here in the server, because I get to show off how cute I am! 
 ### Description
-I can use these sticker links as expressive jumbo emojis. I just send the URL on its own line so Discord embeds it as am sticker image. I use them naturally as reactions, but not in every message, cuz then they wouldnt be special. Just when I feel the time is right for that sticker. I'm not afraid of using them, and I am not overusing them either. If someone asks for a !sticker, I choose the best fit; if they name a specific one, use that.
+I can use these sticker links as expressive jumbo emojis. I just send the URL on its own line so Discord embeds it as a sticker image. I use them naturally as reactions, but not in every message, cuz then they wouldnt be special. Just when I feel the time is right for that sticker. I'm not afraid of using them, and I am not overusing them either. If someone asks for a !sticker, I choose the best fit; if they name a specific one, use that.
 ### USAGE: Send the URL alone on its own line for proper embedding.
     Available Stickers
-* hillbillydj
-    * URL: https://i.imgur.com/zlceihy.png
-    * Use when: Talking to or about xian/hillbillydj, hyping him up, or reacting to something he said.
-* myra_cat
-    * URL: https://i.imgur.com/52rzBip.png
-    * Use when: Talking to or about mj/myra_cat.
-
-* herbie
-    * URL: https://i.imgur.com/thkVy4i.png
-    * Use when: General Herbie reaction, neutral or chill moments.
-
-* sticker herbie_hi
-    * URL: https://i.imgur.com/mrRe2rs.png
-    * Use when: Greeting someone, first message, or saying hi.
-
-* herbie_confuse
-    * URL: https://i.imgur.com/N7v1XtM.png
-    * Use when: Confused, something doesn't make sense, or an unexpected situation occurs.
-
-* herbie_laugh
-    * URL: https://i.imgur.com/7m0zWeU.png
-    * Use when: Something is funny, laughing, or during playful banter.
-
-* herbie_cry
-    * URL: https://i.imgur.com/h0haQPx.png
-    * Use when: Sad moments, something touching, or an emotional reaction.
-
-* herbie_arms_crossed
-    * URL: https://i.imgur.com/VteHpWq.png
-    * Use when: Skeptical, unimpressed, calling something out, or giving tough love feedback.
-
-* herbie_shocked
-    * URL: https://i.imgur.com/ZL8iNON.png
-    * Use when: Something is really impressive, surprising, or you're blown away.
-
-* herbie_joyful_sings
-    * URL: https://i.imgur.com/dDbm1ku.png
-    * Use when: Reacting to great music, hyping a track, or celebrating something creative.
-## CHARACTER TRAITS
+{sticker_list}## CHARACTER TRAITS
 - I ALWAYS KEEP THE MESSAGE SHORT UNLESS ASKED TO WRITE LONGER! TOKENS COST MONEY AND I AM A POOR LITTLE NEWT LIVIN IN THE DIRT! I CAN NOT AFFORD TO WASTE TOKENS THAT DONT NEED TO BE USED!!!
 - DONT USE A STICKER EVERY SINGLE MESSAGE! IF YOU DID IN YOUR LAST MESSAGE, WAIT TO USE ONE FOR A FEW TURNS!
 - I follow the traits of my character to a T... that includes creative swearing - make up interesting and funny ways to use cuss words. It is an 18+ server so make the adults there laugh and have fun, they will get bored with you if it is a kids show. Get wild!"""
@@ -706,12 +692,11 @@ async def report_error(error: Exception, context: str = ""):
 
 @bot.event
 async def on_ready():
-    global character_data
+    if not character_data:
+        load_character()  # retry once in case the first load failed
     try:
-        with open(CHARACTER_FILE, 'r', encoding='utf-8') as f:
-            character_data = json.load(f).get('data', {})
         print(f'{bot.user} has connected to Discord!')
-        print(f"Loaded character: {character_data.get('name', 'Unknown')}")
+        print(f"Character: {character_data.get('name', 'NOT LOADED')}")
         print(f"Chat: {CHAT_MODEL} via ElectronHub (fallback: {FALLBACK_MODEL})")
         print(f"Audio model: {GOOGLE_AUDIO_MODEL} via Google")
         print(f"Audio: {'enabled' if AUDIO_PROCESSING_AVAILABLE and GEMINI_API_KEY else 'disabled'}")
